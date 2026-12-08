@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import allRounds from '../data/all_rounds.json'
 import { roundFullLabel } from '../utils/round'
@@ -140,7 +140,17 @@ function Dashboard({ data, onRefresh, onLogout, onDelete, onDeleteStudent, busy 
             <tbody>
               {data.students.map((s) => (
                 <React.Fragment key={s.id}>
-                  <tr className="dash-row" onClick={() => setOpenStudent(openStudent === s.number ? null : s.number)}>
+                  <tr
+                    className="dash-row"
+                    tabIndex={0}
+                    aria-expanded={openStudent === s.number}
+                    onClick={() => setOpenStudent(openStudent === s.number ? null : s.number)}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return
+                      e.preventDefault()
+                      setOpenStudent(openStudent === s.number ? null : s.number)
+                    }}
+                  >
                     <td>{s.number}</td>
                     <td>{s.nickname}</td>
                     <td>{s.week}문제</td>
@@ -225,16 +235,20 @@ function Teacher() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const load = async (cred = session) => {
+  const epoch = useRef(0) // 나가기마다 1씩 늘려, 그 전에 시작한 요청 결과를 버린다
+
+  const load = async (cred = session, startedAt = epoch.current) => {
     if (!cred) return
     setBusy(true)
     setError('')
     try {
       const result = await api('dashboard', { ...cred, today: localDay() })
+      if (startedAt !== epoch.current) return
       sessionStorage.setItem(SESSION_KEY, JSON.stringify(cred)) // 탭을 닫으면 지워짐
       setSession(cred)
       setData(result)
     } catch (err) {
+      if (startedAt !== epoch.current) return
       setError(err.message)
       setData(null)
     } finally {
@@ -248,6 +262,7 @@ function Teacher() {
   }, [])
 
   const logout = () => {
+    epoch.current += 1
     sessionStorage.removeItem(SESSION_KEY)
     setSession(null)
     setData(null)
@@ -268,9 +283,10 @@ function Teacher() {
   const removeStudent = async (student) => {
     if (busy || !window.confirm(`${student.number}번 ${student.nickname} 학생과 모든 기록을 지웁니다. 되돌릴 수 없어요.`)) return
     setBusy(true)
+    const startedAt = epoch.current
     try {
       await api('students/delete', { ...session, studentId: student.id })
-      await load()
+      if (startedAt === epoch.current) await load(session, startedAt)
     } catch (err) {
       alert(err.message)
     } finally {

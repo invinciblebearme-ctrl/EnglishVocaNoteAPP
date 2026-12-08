@@ -58,8 +58,10 @@ async function withinUsageLimit(request, db) {
   const increment = bucket => db.prepare(
     'INSERT INTO voca_stt_usage (bucket, count) VALUES (?, 1) ON CONFLICT(bucket) DO UPDATE SET count=count+1 RETURNING count'
   ).bind(bucket)
-  // D1 batch is transactional; concurrent requests cannot lose increments.
-  const results = await db.batch([increment(`ip:${hash}:${minute}`), increment(`day:${day}`)])
+  // Count the per-IP minute first so requests it rejects do not use up the shared daily quota.
+  const perIp = await increment(`ip:${hash}:${minute}`).first()
+  if (perIp.count > 150) return false
+  const total = await increment(`day:${day}`).first()
   if (Math.random() < 0.01) {
     const cutoff = new Date(now.getTime() - 2 * DAY_MS).toISOString().slice(0, 10)
     // The timestamp follows the hash for IP buckets, so compare the date explicitly.
@@ -68,7 +70,7 @@ async function withinUsageLimit(request, db) {
          OR (bucket LIKE 'day:%' AND substr(bucket, 5, 10) < ?)`).bind(cutoff, cutoff).run()
   }
   // A classroom shares one public IP: allow 150 requests/minute per IP, 3000/day overall.
-  return results[0].results[0].count <= 150 && results[1].results[0].count <= 3000
+  return total.count <= 3000
 }
 
 export async function onRequestPost({ request, env }) {

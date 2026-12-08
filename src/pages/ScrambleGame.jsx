@@ -79,7 +79,7 @@ function ScrambleGame() {
       handleSpeak()
       setShowImage(true) // Show image on correct answer
     } else {
-      if (!hasRecordedWrong) {
+      if (!hasRecordedWrong && !hasRecordedCorrect) {
         recordResult(currentWord, false, { roundId: roundData.id, source: 'scramble' })
         setHasRecordedWrong(true)
       }

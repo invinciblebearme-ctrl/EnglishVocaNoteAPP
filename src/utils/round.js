@@ -25,7 +25,9 @@ export function matchesRoundSearch(round, searchTerm) {
     term = term.slice(gradeMatch[0].length)
   }
   if (/^\d+\s*(?:\.|회)?$/.test(term)) {
-    return termNo(round) === Number(term.match(/^\d+/)[0])
+    if (termNo(round) === Number(term.match(/^\d+/)[0])) return true
+    // "5회", "5.", "3-1 5"는 번호 검색만 하고, 맨 숫자는 "1000" 같은 뜻도 찾는다.
+    if (gradeMatch || !/^\d+$/.test(term)) return false
   }
 
   return round.name.toLowerCase().includes(term)

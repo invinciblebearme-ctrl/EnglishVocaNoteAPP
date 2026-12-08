@@ -90,6 +90,7 @@ function ClassMode() {
   useEffect(() => {
     const onKey = (e) => {
       if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return
+      if (e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return
       if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); go(1) }
       else if (e.key === 'ArrowLeft') go(-1)
       else if (e.key === 'Enter') setRevealed((r) => !r)
